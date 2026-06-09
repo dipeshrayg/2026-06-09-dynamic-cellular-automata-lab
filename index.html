@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Cellular Automata Lab</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>Dynamic Cellular Automata Lab</h1>
+        <p>Explore the fascinating world of dynamic cellular automata and emergent behaviors.</p>
+    </header>
+
+    <main>
+        <div id="controls">
+            <div class="control-group">
+                <label for="grid-size">Grid Size: <span id="grid-size-val">50</span></label>
+                <input type="range" id="grid-size" min="10" max="100" value="50">
+            </div>
+
+            <div class="control-group">
+                <label for="rule-set">Rule Set:</label>
+                <select id="rule-set">
+                    <option value="rule-30">Rule 30</option>
+                    <option value="rule-90">Rule 90</option>
+                    <option value="rule-110">Rule 110</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <button id="randomize-rules">Randomize Rules</button>
+            </div>
+
+            <div class="control-group">
+                <button id="pause-resume">Pause</button>
+            </div>
+
+            <div class="control-group">
+                <label for="simulation-speed">Simulation Speed: <span id="simulation-speed-val">1.0</span></label>
+                <input type="range" id="simulation-speed" min="0.1" max="5" step="0.1" value="1.0">
+            </div>
+        </div>
+
+        <div id="canvas-container">
+            <canvas id="game" width="800" height="600"></canvas>
+        </div>
+    </main>
+
+    <footer>
+        <p>&copy; 2023 Dynamic Cellular Automata Lab. Explore the beauty of emergent behaviors!</p>
+    </footer>
+
+    <script src="utils.js"></script>
+    <script src="main.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const gridSizeSlider = document.getElementById('grid-size');
+            const gridSizeVal = document.getElementById('grid-size-val');
+            const ruleSetSelect = document.getElementById('rule-set');
+            const randomizeRulesButton = document.getElementById('randomize-rules');
+            const pauseResumeButton = document.getElementById('pause-resume');
+            const simulationSpeedSlider = document.getElementById('simulation-speed');
+            const simulationSpeedVal = document.getElementById('simulation-speed-val');
+
+            const canvas = document.getElementById('game');
+            const ctx = canvas.getContext('2d');
+
+            // Default state variables
+            const state = {
+                gridSize: parseInt(gridSizeSlider.value, 10),
+                ruleSet: 'rule-30',
+                isPaused: false,
+                speed: parseFloat(simulationSpeedSlider.value),
+                grid: []
+            };
+
+            // Update functions for UI controls
+            gridSizeSlider.addEventListener('input', (e) => {
+                state.gridSize = parseInt(e.target.value, 10);
+                gridSizeVal.textContent = state.gridSize;
+                updateCanvasSize();
+                resetGrid();
+            });
+
+            ruleSetSelect.addEventListener('change', (e) => {
+                state.ruleSet = e.target.value;
+                resetGrid(); // Ensure grid updates when rule set changes
+            });
+
+            randomizeRulesButton.addEventListener('click', () => {
+                const newRule = Utils.generateRandomRuleSet();
+                state.ruleSet = newRule;
+                ruleSetSelect.value = newRule; // Sync dropdown with randomized rule
+                resetGrid(); // Redraw the grid with the new rule
+            });
+
+            pauseResumeButton.addEventListener('click', () => {
+                state.isPaused = !state.isPaused;
+                pauseResumeButton.textContent = state.isPaused ? 'Resume' : 'Pause';
+            });
+
+            simulationSpeedSlider.addEventListener('input', (e) => {
+                state.speed = parseFloat(e.target.value);
+                simulationSpeedVal.textContent = state.speed.toFixed(1);
+            });
+
+            // Canvas setup and rendering functions
+            function updateCanvasSize() {
+                canvas.width = state.gridSize * 10;
+                canvas.height = state.gridSize * 10;
+            }
+
+            function initializeGrid() {
+                state.grid = Array.from({ length: state.gridSize }, () => 
+                    Array.from({ length: state.gridSize }, () => Math.random() < 0.5 ? 0 : 1)
+                );
+            }
+
+            function applyRuleSet(x, y) {
+                const neighbors = getNeighborsCount(x, y);
+                // Sample rules for demonstration purposes
+                switch (state.ruleSet) {
+                    case 'rule-30':
+                        return (neighbors === 3 || (state.grid[y][x] === 1 && neighbors === 2)) ? 1 : 0;
+                    case 'rule-90':
+                        return neighbors % 2;
+                    case 'rule-110':
+                        return (neighbors === 1 || neighbors === 3) ? 1 : 0;
+                    default:
+                        return (neighbors === 3 || (state.grid[y][x] === 1 && neighbors === 2)) ? 1 : 0;
+                }
+            }
+
+            function drawGrid() {
+                const cellSize = canvas.width / state.gridSize;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                for (let y = 0; y < state.gridSize; y++) {
+                    for (let x = 0; x < state.gridSize; x++) {
+                        ctx.fillStyle = state.grid[y][x] ? 'lime' : 'black';
+                        ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                    }
+                }
+            }
+
+            function resetGrid() {
+                initializeGrid();
+                drawGrid();
+            }
+
+            function randomizeRules() {
+                return Utils.generateRandomRuleSet();
+            }
+
+            function updateGrid() {
+                const newGrid = Array.from({ length: state.gridSize }, () => Array(state.gridSize).fill(0));
+
+                for (let y = 0; y < state.gridSize; y++) {
+                    for (let x = 0; x < state.gridSize; x++) {
+                        newGrid[y][x] = applyRuleSet(x, y);
+                    }
+                }
+
+                state.grid = newGrid;
+            }
+
+            function getNeighborsCount(x, y) {
+                let count = 0;
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        if (dx === 0 && dy === 0) continue;
+                        const nx = x + dx;
+                        const ny = y + dy;
+                        if (nx >= 0 && ny >= 0 && nx < state.gridSize && ny < state.gridSize) {
+                            count += state.grid[ny][nx];
+                        }
+                    }
+                }
+                return count;
+            }
+
+            function render() {
+                if (!state.isPaused) {
+                    updateGrid();
+                    drawGrid();
+                }
+                setTimeout(() => requestAnimationFrame(render), 1000 / state.speed);
+            }
+
+            // Initialize canvas and start simulation loop
+            updateCanvasSize();
+            resetGrid();
+            render();
+        });
+    </script>
+</body>
+</html>
